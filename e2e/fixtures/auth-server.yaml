@@ -17,6 +17,16 @@ data:
         location /deny {
             return 401 "unauthorized";
         }
+        location /headers {
+            add_header X-Echo-Original-Url $http_x_original_url always;
+            add_header X-Echo-Original-Uri $http_x_original_uri always;
+            add_header X-Echo-Original-Method $http_x_original_method always;
+            add_header X-Echo-Auth-Request-Redirect $http_x_auth_request_redirect always;
+            add_header X-Echo-Real-Ip $http_x_real_ip always;
+            add_header X-Echo-Scheme $http_x_scheme always;
+            add_header X-Echo-Sent-From $http_x_sent_from always;
+            return 200 "auth ok";
+        }
     }
 ---
 apiVersion: apps/v1

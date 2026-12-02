@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"testing"
 	"time"
@@ -400,4 +401,138 @@ func (s *AuthSnippetSuite) TestAuthMethodWithSnippet() {
 		"expected 200 when auth-method GET and auth-snippet add_header are combined")
 	assert.Equal(s.T(), http.StatusOK, nginxResp.StatusCode,
 		"expected 200 when auth-method GET and auth-snippet add_header are combined")
+}
+
+// TestAuthIdentityHeaders verifies that the identity headers sent to the auth
+// service are derived from the request, and that a client cannot forge them.
+// The /headers location of the auth server echoes them as X-Echo-* response
+// headers, which auth-response-headers copies to the backend.
+// The X-Echo- prefix separates them from the client and proxy headers
+// with the same name, which also reach the backend.
+// auth-method is set because ingress-nginx sets X-Original-URI and X-Scheme only in this case.
+func (s *AuthSnippetSuite) TestAuthIdentityHeaders() {
+	const (
+		ingressName        = "auth-identity-headers-test"
+		rewriteIngressName = "auth-identity-headers-rewrite-test"
+	)
+
+	annotations := map[string]string{
+		"nginx.ingress.kubernetes.io/auth-url":    authSnippetServerURL + "/headers",
+		"nginx.ingress.kubernetes.io/auth-method": http.MethodGet,
+		"nginx.ingress.kubernetes.io/auth-response-headers": "X-Echo-Original-Url,X-Echo-Original-Uri,X-Echo-Original-Method," +
+			"X-Echo-Auth-Request-Redirect,X-Echo-Real-Ip,X-Echo-Scheme,X-Echo-Sent-From",
+	}
+
+	rewriteAnnotations := map[string]string{"nginx.ingress.kubernetes.io/rewrite-target": "/internal"}
+	maps.Copy(rewriteAnnotations, annotations)
+
+	for name, annots := range map[string]map[string]string{ingressName: annotations, rewriteIngressName: rewriteAnnotations} {
+		err := s.traefik.DeployIngress(name, name+".traefik.local", annots)
+		require.NoError(s.T(), err)
+
+		err = s.nginx.DeployIngress(name, name+".nginx.local", annots)
+		require.NoError(s.T(), err)
+
+		s.T().Cleanup(func() {
+			_ = s.traefik.DeleteIngress(name)
+			_ = s.nginx.DeleteIngress(name)
+		})
+
+		s.traefik.WaitForIngressReady(s.T(), name+".traefik.local", 20, 1*time.Second)
+		s.nginx.WaitForIngressReady(s.T(), name+".nginx.local", 20, 1*time.Second)
+	}
+
+	const (
+		path       = "/protected?foo=bar"
+		forgedIP   = "10.0.0.1"
+		forgedPath = "/admin"
+	)
+
+	testCases := []struct {
+		desc        string
+		ingressName string
+		headers     map[string]string
+		// expectedRealIP is empty when the client IP depends on the cluster network.
+		expectedRealIP string
+	}{
+		{
+			desc:        "headers are derived from the request",
+			ingressName: ingressName,
+		},
+		{
+			desc:        "client values are ignored",
+			ingressName: ingressName,
+			headers: map[string]string{
+				"X-Original-Url":          "http://admin.example.com" + forgedPath,
+				"X-Original-Uri":          forgedPath,
+				"X-Original-Method":       http.MethodGet,
+				"X-Auth-Request-Redirect": forgedPath,
+				"X-Real-Ip":               forgedIP,
+				"X-Scheme":                "https",
+				"X-Sent-From":             "forged",
+			},
+		},
+		{
+			// Both controllers trust the forwarded headers in this setup.
+			desc:        "X-Real-IP is the first trusted X-Forwarded-For address",
+			ingressName: ingressName,
+			headers: map[string]string{
+				"X-Forwarded-For": "1.2.3.4",
+				"X-Real-Ip":       forgedIP,
+			},
+			expectedRealIP: "1.2.3.4",
+		},
+		{
+			desc:        "rewrite-target keeps the client URI",
+			ingressName: rewriteIngressName,
+		},
+	}
+
+	for _, test := range testCases {
+		s.Run(test.desc, func() {
+			hostTraefik := test.ingressName + ".traefik.local"
+			hostNginx := test.ingressName + ".nginx.local"
+
+			traefikResp := s.traefik.MakeRequest(s.T(), hostTraefik, http.MethodPost, path, test.headers, 3, 1*time.Second)
+			require.NotNil(s.T(), traefikResp)
+
+			nginxResp := s.nginx.MakeRequest(s.T(), hostNginx, http.MethodPost, path, test.headers, 3, 1*time.Second)
+			require.NotNil(s.T(), nginxResp)
+
+			require.Equal(s.T(), http.StatusOK, traefikResp.StatusCode)
+			require.Equal(s.T(), http.StatusOK, nginxResp.StatusCode)
+
+			if test.ingressName == rewriteIngressName {
+				// whoami prints the request line: the backend must get the rewritten path.
+				assert.NotContains(s.T(), traefikResp.Body, "POST "+path)
+				assert.NotContains(s.T(), nginxResp.Body, "POST "+path)
+			}
+
+			for _, resp := range []struct {
+				name    string
+				host    string
+				headers map[string]string
+			}{
+				{name: "traefik", host: hostTraefik, headers: traefikResp.RequestHeaders},
+				{name: "nginx", host: hostNginx, headers: nginxResp.RequestHeaders},
+			} {
+				assert.Equal(s.T(), "http://"+resp.host+path, resp.headers["X-Echo-Original-Url"], resp.name)
+				assert.Equal(s.T(), path, resp.headers["X-Echo-Original-Uri"], resp.name)
+				assert.Equal(s.T(), http.MethodPost, resp.headers["X-Echo-Original-Method"], resp.name)
+				assert.Equal(s.T(), path, resp.headers["X-Echo-Auth-Request-Redirect"], resp.name)
+				assert.Equal(s.T(), "http", resp.headers["X-Echo-Scheme"], resp.name)
+
+				if test.expectedRealIP != "" {
+					assert.Equal(s.T(), test.expectedRealIP, resp.headers["X-Echo-Real-Ip"], resp.name)
+				} else {
+					assert.NotEmpty(s.T(), resp.headers["X-Echo-Real-Ip"], resp.name)
+					assert.NotEqual(s.T(), forgedIP, resp.headers["X-Echo-Real-Ip"], resp.name)
+				}
+			}
+
+			// Traefik does not claim to be ingress-nginx: it only removes the client value.
+			assert.Equal(s.T(), "nginx-ingress-controller", nginxResp.RequestHeaders["X-Echo-Sent-From"])
+			assert.Empty(s.T(), traefikResp.RequestHeaders["X-Echo-Sent-From"])
+		})
+	}
 }
