@@ -307,3 +307,85 @@ func (s *CustomErrorsSuite) Test404WithDifferentMethods() {
 		})
 	}
 }
+
+// TestOriginalURI verifies that the X-Original-Uri header sent to the error backend
+// is the URI sent by the client ($request_uri in ingress-nginx), even when rewrite-target changes it.
+// The error backend echoes the header in its body.
+func (s *CustomErrorsSuite) TestOriginalURI() {
+	const rewriteIngressName = "custom-errors-rewrite-test"
+
+	// use-regex + ImplementationSpecific is required for rewrite-target on nginx-ingress.
+	// The rewritten path makes status-backend return 404, which custom-http-errors intercepts.
+	rewriteAnnotations := map[string]string{
+		"nginx.ingress.kubernetes.io/custom-http-errors": "404,503",
+		"nginx.ingress.kubernetes.io/default-backend":    "error-backend",
+		"nginx.ingress.kubernetes.io/rewrite-target":     "/not-found",
+		"nginx.ingress.kubernetes.io/use-regex":          "true",
+	}
+
+	for _, d := range []struct {
+		cluster *Cluster
+		host    string
+	}{
+		{s.traefik, rewriteIngressName + ".traefik.local"},
+		{s.nginx, rewriteIngressName + ".nginx.local"},
+	} {
+		err := d.cluster.DeployIngressWith(ingressTemplateData{
+			Name:        rewriteIngressName,
+			Host:        d.host,
+			Path:        "/protected(/|$)(.*)",
+			PathType:    "ImplementationSpecific",
+			Annotations: rewriteAnnotations,
+			ServiceName: "status-backend",
+		})
+		require.NoError(s.T(), err, "deploy custom-errors rewrite ingress to %s cluster", d.cluster.Name)
+	}
+
+	s.T().Cleanup(func() {
+		_ = s.traefik.DeleteIngress(rewriteIngressName)
+		_ = s.nginx.DeleteIngress(rewriteIngressName)
+	})
+
+	s.traefik.WaitForIngressReady(s.T(), rewriteIngressName+".traefik.local", 30, 1*time.Second)
+	s.nginx.WaitForIngressReady(s.T(), rewriteIngressName+".nginx.local", 30, 1*time.Second)
+
+	testCases := []struct {
+		desc        string
+		ingressName string
+		path        string
+	}{
+		{
+			desc:        "without rewrite",
+			ingressName: customErrorsIngressName,
+			path:        "/not-found?foo=bar",
+		},
+		{
+			desc:        "rewrite-target keeps the client URI",
+			ingressName: rewriteIngressName,
+			path:        "/protected?foo=bar",
+		},
+	}
+
+	for _, test := range testCases {
+		s.Run(test.desc, func() {
+			traefikResp := s.traefik.MakeRequest(s.T(), test.ingressName+".traefik.local", http.MethodGet, test.path, nil, 3, 1*time.Second)
+			require.NotNil(s.T(), traefikResp)
+
+			nginxResp := s.nginx.MakeRequest(s.T(), test.ingressName+".nginx.local", http.MethodGet, test.path, nil, 3, 1*time.Second)
+			require.NotNil(s.T(), nginxResp)
+
+			assert.Equal(s.T(), nginxResp.StatusCode, traefikResp.StatusCode)
+
+			for _, resp := range []struct {
+				name string
+				body string
+			}{
+				{name: "traefik", body: traefikResp.Body},
+				{name: "nginx", body: nginxResp.Body},
+			} {
+				require.Contains(s.T(), resp.body, "custom error page", resp.name)
+				assert.Contains(s.T(), resp.body, "original-uri: "+test.path+"\n", resp.name)
+			}
+		})
+	}
+}

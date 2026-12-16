@@ -8,7 +8,8 @@ data:
         listen 80;
         location / {
             default_type text/plain;
-            return 200 "custom error page";
+            # The body echoes X-Original-Uri, as a response header could be dropped by the proxy.
+            return 200 "custom error page\noriginal-uri: $http_x_original_uri\n";
         }
     }
 ---
