@@ -454,6 +454,8 @@ func (s *AuthSnippetSuite) TestAuthIdentityHeaders() {
 		headers     map[string]string
 		// expectedRealIP is empty when the client IP depends on the cluster network.
 		expectedRealIP string
+		// expectedScheme defaults to http, the scheme of the connection.
+		expectedScheme string
 	}{
 		{
 			desc:        "headers are derived from the request",
@@ -481,6 +483,17 @@ func (s *AuthSnippetSuite) TestAuthIdentityHeaders() {
 				"X-Real-Ip":       forgedIP,
 			},
 			expectedRealIP: "1.2.3.4",
+		},
+		{
+			// Both controllers trust the forwarded headers in this setup.
+			// X-Scheme is $pass_access_scheme in ingress-nginx: the trusted X-Forwarded-Proto.
+			// X-Original-Url keeps $scheme, the scheme of the connection.
+			desc:        "X-Scheme is the trusted X-Forwarded-Proto",
+			ingressName: ingressName,
+			headers: map[string]string{
+				"X-Forwarded-Proto": "https",
+			},
+			expectedScheme: "https",
 		},
 		{
 			desc:        "rewrite-target keeps the client URI",
@@ -520,7 +533,11 @@ func (s *AuthSnippetSuite) TestAuthIdentityHeaders() {
 				assert.Equal(s.T(), path, resp.headers["X-Echo-Original-Uri"], resp.name)
 				assert.Equal(s.T(), http.MethodPost, resp.headers["X-Echo-Original-Method"], resp.name)
 				assert.Equal(s.T(), path, resp.headers["X-Echo-Auth-Request-Redirect"], resp.name)
-				assert.Equal(s.T(), "http", resp.headers["X-Echo-Scheme"], resp.name)
+				expectedScheme := test.expectedScheme
+				if expectedScheme == "" {
+					expectedScheme = "http"
+				}
+				assert.Equal(s.T(), expectedScheme, resp.headers["X-Echo-Scheme"], resp.name)
 
 				if test.expectedRealIP != "" {
 					assert.Equal(s.T(), test.expectedRealIP, resp.headers["X-Echo-Real-Ip"], resp.name)
