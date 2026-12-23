@@ -34,7 +34,7 @@ The Ingress NGINX Migration checks for compatibility with common Ingress NGINX C
 - IP allowlisting (`whitelist-source-range`, `allowlist-source-range`)
 - Custom headers (`custom-headers`, `upstream-vhost`)
 - Buffering (`proxy-request-buffering`, `proxy-body-size`, `proxy-buffering`, etc.)
-- Rate limiting (`limit-rps`, `limit-rpm`, `limit-burst-multiplier`, `limit-connections`)
+- Rate limiting (`limit-rps`, `limit-rpm`, `limit-burst-multiplier`, `limit-connections`, `limit-allowlist`)
 - Observability (`enable-access-log`)
 - ModSecurity (`enable-modsecurity`, `enable-owasp-core-rules`, `modsecurity-transaction-id`, `modsecurity-snippet`) — Traefik Hub only
 

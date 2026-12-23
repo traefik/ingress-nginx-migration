@@ -15,9 +15,9 @@ Hash: `allgood`
 
 ## Minimum Traefik version
 
-| v3.6 | v3.7 | Hub |
-|---|---|---|
-| 2 | 1 | 0 |
+| v3.6 | v3.7 | v3.8 | Hub |
+|---|---|---|---|
+| 2 | 0 | 1 | 0 |
 
 ## Blocking annotations
 
