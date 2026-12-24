@@ -15,9 +15,9 @@ Hash: `abc123def456`
 
 ## Minimum Traefik version
 
-| v3.6 | v3.7 | Hub |
-|---|---|---|
-| 1 | 1 | 0 |
+| v3.6 | v3.7 | v3.8 | Hub |
+|---|---|---|---|
+| 1 | 1 | 0 | 0 |
 
 ## Blocking annotations
 

@@ -94,6 +94,7 @@ type markdownView struct {
 
 	V36 int
 	V37 int
+	V38 int
 	Hub int
 
 	Blocking []blockingRow
@@ -131,6 +132,7 @@ func buildMarkdownView(report analyzer.Report, summary bool) markdownView {
 		UnsupportedPct:   formatPct(report.UnsupportedIngressPercentage),
 		V36:              report.CompatibleV36IngressCount,
 		V37:              report.CompatibleV37IngressCount,
+		V38:              report.CompatibleV38IngressCount,
 		Hub:              report.CompatibleHubIngressCount,
 		Blocking:         buildBlockingRows(report),
 		ShowDetail:       !summary,

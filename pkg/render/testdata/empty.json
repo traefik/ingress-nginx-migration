@@ -18,5 +18,6 @@
   "supportedIngressAnnotations": null,
   "compatibleV36IngressCount": 0,
   "compatibleV37IngressCount": 0,
+  "compatibleV38IngressCount": 0,
   "compatibleHubIngressCount": 0
 }

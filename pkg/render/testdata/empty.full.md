@@ -15,9 +15,9 @@ Hash: `empty`
 
 ## Minimum Traefik version
 
-| v3.6 | v3.7 | Hub |
-|---|---|---|
-| 0 | 0 | 0 |
+| v3.6 | v3.7 | v3.8 | Hub |
+|---|---|---|---|
+| 0 | 0 | 0 | 0 |
 
 ## Blocking annotations
 

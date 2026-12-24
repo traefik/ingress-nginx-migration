@@ -859,7 +859,7 @@
                             <span class="insight-label">Supported annotations</span>
                             <span class="insight-value">{{.SupportedIngressCount}} ({{printf "%.1f" .SupportedIngressPercentage}}%)</span>
                         </div>
-                        {{if or .CompatibleV36IngressCount .CompatibleV37IngressCount .CompatibleHubIngressCount}}
+                        {{if or .CompatibleV36IngressCount .CompatibleV37IngressCount .CompatibleV38IngressCount .CompatibleHubIngressCount}}
                         <div class="insight-item">
                             <span class="insight-icon">📦</span>
                             <span class="insight-label">Ready with v3.6</span>
@@ -869,6 +869,11 @@
                             <span class="insight-icon">🔜</span>
                             <span class="insight-label">Requires v3.7</span>
                             <span class="insight-value">{{.CompatibleV37IngressCount}}</span>
+                        </div>
+                        <div class="insight-item">
+                            <span class="insight-icon">🔜</span>
+                            <span class="insight-label">Requires v3.8</span>
+                            <span class="insight-value">{{.CompatibleV38IngressCount}}</span>
                         </div>
                         {{if .CompatibleHubIngressCount}}
                         <div class="insight-item">

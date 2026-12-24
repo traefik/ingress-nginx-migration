@@ -53,5 +53,6 @@
   ],
   "compatibleV36IngressCount": 1,
   "compatibleV37IngressCount": 1,
+  "compatibleV38IngressCount": 0,
   "compatibleHubIngressCount": 0
 }

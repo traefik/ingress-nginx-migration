@@ -14,7 +14,7 @@ func TestClassifyIngressVersion(t *testing.T) {
 	tests := []struct {
 		name                 string
 		supportedAnnotations []AnnotationInfo
-		wantBucket           string // "v3.6", "v3.7", or "hub"
+		wantBucket           string // "v3.6", "v3.7", "v3.8", or "hub"
 	}{
 		{
 			name:                 "v3.6 only annotations",
@@ -28,6 +28,14 @@ func TestClassifyIngressVersion(t *testing.T) {
 				{Name: "nginx.ingress.kubernetes.io/rewrite-target", Version: "v3.7"},
 			},
 			wantBucket: "v3.7",
+		},
+		{
+			name: "v3.8 annotation bumps to v3.8",
+			supportedAnnotations: []AnnotationInfo{
+				{Name: "nginx.ingress.kubernetes.io/limit-allowlist", Version: "v3.8"},
+				{Name: "nginx.ingress.kubernetes.io/limit-rps", Version: "v3.7"},
+			},
+			wantBucket: "v3.8",
 		},
 		{
 			name: "Traefik Hub annotation bumps to Hub",
@@ -63,14 +71,22 @@ func TestClassifyIngressVersion(t *testing.T) {
 			case "v3.6":
 				assert.Equal(t, 1, r.CompatibleV36IngressCount, "should be classified as v3.6")
 				assert.Zero(t, r.CompatibleV37IngressCount)
+				assert.Zero(t, r.CompatibleV38IngressCount)
 				assert.Zero(t, r.CompatibleHubIngressCount)
 			case "v3.7":
 				assert.Zero(t, r.CompatibleV36IngressCount)
 				assert.Equal(t, 1, r.CompatibleV37IngressCount, "should be classified as v3.7")
+				assert.Zero(t, r.CompatibleV38IngressCount)
+				assert.Zero(t, r.CompatibleHubIngressCount)
+			case "v3.8":
+				assert.Zero(t, r.CompatibleV36IngressCount)
+				assert.Zero(t, r.CompatibleV37IngressCount)
+				assert.Equal(t, 1, r.CompatibleV38IngressCount, "should be classified as v3.8")
 				assert.Zero(t, r.CompatibleHubIngressCount)
 			case "hub":
 				assert.Zero(t, r.CompatibleV36IngressCount)
 				assert.Zero(t, r.CompatibleV37IngressCount)
+				assert.Zero(t, r.CompatibleV38IngressCount)
 				assert.Equal(t, 1, r.CompatibleHubIngressCount, "should be classified as Hub")
 			}
 		})
@@ -175,6 +191,18 @@ func TestComputeIngressReport(t *testing.T) {
 				{Name: "nginx.ingress.kubernetes.io/limit-connections", Version: "v3.7"},
 				{Name: "nginx.ingress.kubernetes.io/limit-rpm", Version: "v3.7"},
 				{Name: "nginx.ingress.kubernetes.io/limit-rps", Version: "v3.7"},
+			},
+			wantHasNginxAnnotation: true,
+		},
+		{
+			name: "rate limiting allowlist annotations are supported since v3.8",
+			annotations: map[string]string{
+				"nginx.ingress.kubernetes.io/limit-allowlist": "192.0.2.0/24",
+				"nginx.ingress.kubernetes.io/limit-whitelist": "192.0.2.0/24",
+			},
+			wantSupported: []AnnotationInfo{
+				{Name: "nginx.ingress.kubernetes.io/limit-allowlist", Version: "v3.8"},
+				{Name: "nginx.ingress.kubernetes.io/limit-whitelist", Version: "v3.8"},
 			},
 			wantHasNginxAnnotation: true,
 		},

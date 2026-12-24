@@ -59,6 +59,7 @@ func mixedReport() analyzer.Report {
 		},
 		CompatibleV36IngressCount: 1,
 		CompatibleV37IngressCount: 1,
+		CompatibleV38IngressCount: 0,
 		CompatibleHubIngressCount: 0,
 	}
 }
@@ -83,7 +84,7 @@ func compatibleReport() analyzer.Report {
 			{Name: "nginx.ingress.kubernetes.io/ssl-redirect", Version: "v3.6"},
 		},
 		CompatibleV36IngressCount: 2,
-		CompatibleV37IngressCount: 1,
+		CompatibleV38IngressCount: 1,
 	}
 }
 

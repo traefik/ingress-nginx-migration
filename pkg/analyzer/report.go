@@ -21,7 +21,7 @@ const (
 )
 
 // knownUnsupportedAnnotations is the set of NGINX ingress controller annotations
-// that Traefik v3.7 does not honor: either explicitly documented as unsupported,
+// that Traefik v3.8 does not honor: either explicitly documented as unsupported,
 // or parsed nowhere and silently ignored by the ingress-nginx provider.
 // An annotation in this set is known to the tool but has no Traefik equivalent.
 // Annotations that are in neither this set nor supportedAnnotations are "unknown"
@@ -48,7 +48,6 @@ var knownUnsupportedAnnotations = map[string]struct{}{
 	// Rate limiting.
 	"nginx.ingress.kubernetes.io/limit-rate-after":                {},
 	"nginx.ingress.kubernetes.io/limit-rate":                      {},
-	"nginx.ingress.kubernetes.io/limit-whitelist":                 {},
 	"nginx.ingress.kubernetes.io/global-rate-limit":               {},
 	"nginx.ingress.kubernetes.io/global-rate-limit-window":        {},
 	"nginx.ingress.kubernetes.io/global-rate-limit-key":           {},
@@ -192,6 +191,8 @@ var supportedAnnotations = map[string]string{
 	"nginx.ingress.kubernetes.io/limit-rps":              "v3.7",
 	"nginx.ingress.kubernetes.io/limit-burst-multiplier": "v3.7",
 	"nginx.ingress.kubernetes.io/limit-connections":      "v3.7",
+	"nginx.ingress.kubernetes.io/limit-allowlist":        "v3.8",
+	"nginx.ingress.kubernetes.io/limit-whitelist":        "v3.8",
 	// Observability.
 	"nginx.ingress.kubernetes.io/enable-access-log": "v3.7",
 	// Server alias.
@@ -291,6 +292,7 @@ type Report struct {
 	// Version-specific breakdown of compatible ingresses (only those with nginx annotations).
 	CompatibleV36IngressCount int `json:"compatibleV36IngressCount"`
 	CompatibleV37IngressCount int `json:"compatibleV37IngressCount"`
+	CompatibleV38IngressCount int `json:"compatibleV38IngressCount"`
 	CompatibleHubIngressCount int `json:"compatibleHubIngressCount"`
 }
 
@@ -409,16 +411,19 @@ type reportHashPayload struct {
 	SupportedIngressAnnotations   []AnnotationInfo `json:"supportedIngressAnnotations"`
 	CompatibleV36IngressCount     int              `json:"compatibleV36IngressCount"`
 	CompatibleV37IngressCount     int              `json:"compatibleV37IngressCount"`
+	CompatibleV38IngressCount     int              `json:"compatibleV38IngressCount"`
 	CompatibleHubIngressCount     int              `json:"compatibleHubIngressCount"`
 }
 
 func (r *Report) classifyIngressVersion(supportedAnnotations []AnnotationInfo) {
-	var requiresHub, requiresV37 bool
+	var requiresHub, requiresV38, requiresV37 bool
 
 	for _, ann := range supportedAnnotations {
 		switch {
 		case strings.HasPrefix(ann.Version, "Traefik Hub"):
 			requiresHub = true
+		case ann.Version == "v3.8":
+			requiresV38 = true
 		case ann.Version == "v3.7":
 			requiresV37 = true
 		}
@@ -427,6 +432,8 @@ func (r *Report) classifyIngressVersion(supportedAnnotations []AnnotationInfo) {
 	switch {
 	case requiresHub:
 		r.CompatibleHubIngressCount++
+	case requiresV38:
+		r.CompatibleV38IngressCount++
 	case requiresV37:
 		r.CompatibleV37IngressCount++
 	default:
@@ -447,6 +454,7 @@ func computeReportHash(report Report) string {
 		SupportedIngressAnnotations:   report.SupportedIngressAnnotations,
 		CompatibleV36IngressCount:     report.CompatibleV36IngressCount,
 		CompatibleV37IngressCount:     report.CompatibleV37IngressCount,
+		CompatibleV38IngressCount:     report.CompatibleV38IngressCount,
 		CompatibleHubIngressCount:     report.CompatibleHubIngressCount,
 	}
 
