@@ -12,17 +12,17 @@ type apiError struct {
 	Message string `json:"error"`
 }
 
-// JSONInternalServerError handles an JSON InternalServerError.
+// JSONInternalServerError handles a JSON InternalServerError.
 func JSONInternalServerError(rw http.ResponseWriter) {
 	JSONError(rw, http.StatusInternalServerError, "internal server error")
 }
 
-// JSONErrorf handles an JSON error.
+// JSONErrorf handles a JSON error.
 func JSONErrorf(rw http.ResponseWriter, code int, errMsg string, args ...any) {
 	JSONError(rw, code, fmt.Sprintf(errMsg, args...))
 }
 
-// JSONError handles an JSON error.
+// JSONError handles a JSON error.
 func JSONError(rw http.ResponseWriter, code int, errMsg string) {
 	rw.Header().Set("Content-Type", "application/json")
 	rw.Header().Set("X-Content-Type-Options", "nosniff")

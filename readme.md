@@ -12,7 +12,7 @@ and to do so it:
 - Analyzes all Ingress resources in a Kubernetes cluster or specific namespaces
 - Identifies Ingress NGINX Controller annotations and their compatibility with Traefik
 - Supports both in-cluster deployment and external kubeconfig access
-- Generates timestamped migration HTML report showing:
+- Generates a timestamped migration HTML report showing:
   - Total number of Ingress resources
   - How many can be migrated automatically
   - Which Ingress resources need manual attention
@@ -139,9 +139,9 @@ Notes:
 - `--summary` is **Markdown-only**; combining it with `--format json` will result in an error.
 - In one-shot mode logs go to **stderr**, so stdout carries only the report.
 
-- The tool only exits non-zero only on real errors (no cluster
+- The tool exits non-zero only on real errors (no cluster
   access, bad flags, write failure), never because Ingresses are incompatible.
-  You can Gate a CI job on full compatibility by inspecting the JSON, e.g. with `jq`:
+  You can gate a CI job on full compatibility by inspecting the JSON, e.g. with `jq`:
 
 ```bash
 ingress-nginx-migration --format json | jq -e '.unsupportedIngressCount == 0'
@@ -164,7 +164,7 @@ Your kubeconfig user or service account must have the following permissions:
 > **Namespace Scope:**
 > The tool supports the `--namespaces` flag.
 > If specific namespaces are provided, permissions are only required for those namespaces.
-> If no namespaces are specified, the tool will attempt to analyze all namespaces, and requiring permission across all namespaces for Ingresses.
+> If no namespaces are specified, the tool will attempt to analyze all namespaces, requiring permission across all namespaces for Ingresses.
 
 ### Why These Permissions?
 
